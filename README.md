@@ -1,5 +1,6 @@
 # Advanced Search for Symfony
 
+[![CI](https://github.com/selcukmart/advanced-search/actions/workflows/ci.yml/badge.svg)](https://github.com/selcukmart/advanced-search/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/martcode/advanced-search.svg)](https://packagist.org/packages/martcode/advanced-search)
 [![PHP](https://img.shields.io/packagist/dependency-v/martcode/advanced-search/php.svg)](composer.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
