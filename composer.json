@@ -1,0 +1,71 @@
+{
+    "name": "martcode/advanced-search",
+    "description": "Declarative advanced search for Symfony admin screens: schema-driven filters, filter-axis join pruning, saved searches, multi-tenancy that fails closed, and Bootstrap, light and Tailwind themes.",
+    "type": "symfony-bundle",
+    "license": "MIT",
+    "keywords": [
+        "symfony",
+        "symfony-bundle",
+        "search",
+        "filter",
+        "advanced-search",
+        "admin",
+        "doctrine",
+        "dbal",
+        "query-builder",
+        "join-pruning",
+        "multi-tenant",
+        "tailwind",
+        "twig"
+    ],
+    "homepage": "https://github.com/selcukmart/advanced-search",
+    "authors": [
+        {
+            "name": "Selçuk Mart",
+            "email": "martselcuk@gmail.com",
+            "homepage": "https://github.com/selcukmart"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/selcukmart/advanced-search/issues",
+        "source": "https://github.com/selcukmart/advanced-search",
+        "security": "https://github.com/selcukmart/advanced-search/security/policy"
+    },
+    "require": {
+        "php": ">=8.1",
+        "doctrine/dbal": "^3.6|^4.0",
+        "psr/container": "^1.1|^2.0",
+        "symfony/config": "^6.4|^7.0|^8.0",
+        "symfony/console": "^6.4|^7.0|^8.0",
+        "symfony/dependency-injection": "^6.4|^7.0|^8.0",
+        "symfony/event-dispatcher": "^6.4|^7.0|^8.0",
+        "symfony/http-foundation": "^6.4|^7.0|^8.0",
+        "symfony/http-kernel": "^6.4|^7.0|^8.0",
+        "symfony/options-resolver": "^6.4|^7.0|^8.0",
+        "symfony/security-csrf": "^6.4|^7.0|^8.0",
+        "twig/twig": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "MartCode\\AdvancedSearch\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MartCode\\AdvancedSearch\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.21.x-dev"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

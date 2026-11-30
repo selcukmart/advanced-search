@@ -1,0 +1,306 @@
+{#
+    Tailwind theme.
+
+    The full panel of the default theme - field chooser, saved searches,
+    statistics, sorting, dependent lists - drawn with Tailwind CSS utilities
+    instead of Bootstrap 3 and a Metronic skin. Nothing here needs jQuery or a
+    host widget: the panel folds with one button, and the menus are native
+    <details> elements.
+
+        martcode_advanced_search:
+            theme: '@MartCodeAdvancedSearch/themes/tailwind.html.twig'
+
+    or per page: {{ search_start(search, {theme: 'tailwind'}) }}
+
+    Tailwind only generates the classes it finds in the files it scans, so the
+    host adds this file to its sources (Tailwind 4: `@source` in the CSS entry;
+    Tailwind 3: the `content` array). Every class below is written out in full
+    for that reason - the grid columns included.
+
+    Same rules as the default theme: classes and ids carry the configurable
+    prefix, script hooks are the fixed data-mcas-* attributes, no inline
+    styles. A field the operator has hidden carries the `hidden` attribute, so
+    no element that can be hidden gets a display utility of its own - a `flex`
+    or `block` class would quietly win over it.
+
+    Built on the default theme (`use`): a block not redefined here is the
+    default's.
+#}
+{% use '@MartCodeAdvancedSearch/themes/default.html.twig' %}
+
+{% block search_start %}
+    {% set p = search.prefix %}
+    <section class="{{ p }}-panel {{ p }}-panel-tailwind rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900 dark:[color-scheme:dark]"
+             id="{{ p }}-panel-{{ search.scope }}"
+             data-mcas-panel
+             data-mcas-tailwind
+             data-mcas-prefix="{{ p }}"
+             data-mcas-scope="{{ search.scope }}">
+
+        <header class="{{ p }}-header flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+            {#
+                Open when a search is in effect: collapsed filters over filtered
+                results is a confusing place to land.
+            #}
+            <button type="button"
+                    class="{{ p }}-collapse-toggle mr-auto inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gray-800 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-400"
+                    aria-expanded="{{ search.active ? 'true' : 'false' }}"
+                    aria-controls="{{ p }}-body-{{ search.scope }}"
+                    data-mcas-collapse-toggle>
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75Zm3 5A.75.75 0 0 1 6.75 9h6.5a.75.75 0 0 1 0 1.5h-6.5A.75.75 0 0 1 6 9.75Zm3 5a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75Z"/></svg>
+                {{ labels.title|default('Advanced search') }}
+            </button>
+
+            {{ block('search_field_chooser') }}
+            {{ block('search_profiles') }}
+        </header>
+
+        <div class="{{ p }}-body px-4 py-4"
+             id="{{ p }}-body-{{ search.scope }}"
+             data-mcas-body
+             {% if not search.active %}hidden{% endif %}>
+            <form method="{{ search.method }}"
+                  action="{{ search.action }}"
+                  class="{{ p }}-form"
+                  id="{{ p }}-form"
+                  data-mcas-form>
+                {% for name, value in search.hidden %}
+                    <input type="hidden" name="{{ name }}" value="{{ value }}">
+                {% endfor %}
+                {{ block('search_extra_fields') }}
+{% endblock %}
+
+{#
+    Which fields stay open is a per-browser preference: every field is in the
+    document and the script shows or hides it from these checkboxes. Opening
+    this menu while the panel is folded unfolds it.
+#}
+{% block search_field_chooser %}
+    {% set p = search.prefix %}
+    <details class="{{ p }}-chooser relative" data-mcas-chooser>
+        <summary class="inline-flex cursor-pointer list-none items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
+            {{ labels.fields|default('Fields') }}
+            <span aria-hidden="true">&#9662;</span>
+        </summary>
+        <div class="{{ p }}-chooser-menu absolute right-0 z-20 mt-2 grid w-max max-w-[90vw] grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-gray-200 bg-white p-3 shadow-lg sm:grid-cols-3 dark:border-gray-700 dark:bg-gray-800"
+             data-mcas-chooser-menu>
+            {% for field in search.fields %}
+                <label class="{{ p }}-chooser-item flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                    <input type="checkbox"
+                           class="h-4 w-4 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                           data-mcas-toggle="{{ field.name }}"
+                           {% if field.visible or field.hasValue %}checked{% endif %}
+                           {% if field.hasValue %}disabled{% endif %}>
+                    {{ field.label }}
+                </label>
+            {% endfor %}
+        </div>
+    </details>
+{% endblock %}
+
+{#
+    Kept searches and kept statistics profiles. Copy and save are disabled with
+    a reason until there is a search to act on; the two menus only render when
+    something is kept.
+#}
+{% block search_profiles %}
+    {% set p = search.prefix %}
+    {% if search.savedSearches or search.savedGroupings or search.saveUrl %}
+        <div class="{{ p }}-profiles flex flex-wrap items-center gap-2" data-mcas-profiles>
+            {% if search.saveUrl %}
+                <button type="button"
+                        class="{{ p }}-copy rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                        data-mcas-copy
+                        data-mcas-copied="{{ labels.copied|default('Copied') }}"
+                        {% if not search.active %}disabled title="{{ labels.nothing_yet|default('Run a search first') }}"{% endif %}>
+                    {{ labels.copy|default('Copy') }}
+                </button>
+                <button type="button"
+                        class="{{ p }}-keep rounded-md bg-gray-800 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-200 dark:text-gray-900"
+                        data-mcas-keep
+                        data-mcas-prompt="{{ labels.prompt|default('Name:') }}"
+                        data-mcas-save-url="{{ search.saveUrl }}"
+                        data-mcas-schema="{{ search.schemaId }}"
+                        data-mcas-token="{{ search.token }}"
+                        {% if not search.active %}disabled title="{{ labels.nothing_yet|default('Run a search first') }}"{% endif %}>
+                    {{ labels.save|default('Save') }}
+                </button>
+            {% endif %}
+
+            {% for menu in [
+                {items: search.savedSearches, label: labels.searches|default('Saved searches'), kind: 'searches'},
+                {items: search.savedGroupings, label: labels.groupings|default('Statistics'), kind: 'groupings'}
+            ] %}
+                {% if menu.items %}
+                    <details class="{{ p }}-{{ menu.kind }} relative">
+                        <summary class="inline-flex cursor-pointer list-none items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+                            {{ menu.label }} <span aria-hidden="true">&#9662;</span>
+                        </summary>
+                        <ul class="absolute right-0 z-20 mt-2 min-w-[12rem] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                            {% for saved in menu.items %}
+                                <li>
+                                    <a href="{{ search.resetUrl }}?{{ search.tokenParam }}={{ saved.token }}"
+                                       class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">{{ saved.title }}</a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block search_widget %}
+    {% set p = search.prefix %}
+    {% set lg = {1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6'} %}
+
+    {% if search.hasRejections %}
+        {# Input the factory could not use, said out loud rather than dropped. #}
+        <div class="{{ p }}-rejected mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" role="alert">
+            {% for name, reason in search.rejected %}
+                <div>{{ reason }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="{{ p }}-fields grid grid-cols-1 gap-4 sm:grid-cols-2 {{ lg[columns]|default('lg:grid-cols-4') }}" id="{{ p }}-fields" data-mcas-fields>
+        {% for field in search.fields %}
+            {# A field carrying a value is never hidden; data-mcas-locked tells the script to leave it alone. #}
+            <div class="{{ p }}-column {{ p }}-column-{{ field.blockPrefix }}"
+                 id="{{ p }}-col-{{ field.name }}"
+                 data-mcas-column="{{ field.name }}"
+                 {% if field.hasValue %}data-mcas-locked{% endif %}
+                 {% if not field.visible and not field.hasValue %}hidden{% endif %}>
+                {{ search_field(field) }}
+                {% if field.option('groupable') %}{{ block('search_field_grouping') }}{% endif %}
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block search_end %}
+    {% set p = search.prefix %}
+                <div class="{{ p }}-actions mt-5 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700" data-mcas-actions>
+                    <button type="submit"
+                            class="{{ p }}-submit rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                            data-mcas-submit>
+                        {{ labels.submit|default('Search') }}
+                    </button>
+                    <a href="{{ search.resetUrl }}"
+                       class="{{ p }}-reset rounded-md px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                       data-mcas-reset>
+                        {{ labels.reset|default('Reset filters') }}
+                    </a>
+                </div>
+            </form>
+        </div>
+    </section>
+{% endblock %}
+
+{# "How many of each" for one field, over exactly the rows the filters left standing. #}
+{% block search_field_grouping %}
+    <label class="{{ field.prefix }}-grouping mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
+           title="{{ labels.grouping|default('Statistics') }}">
+        <input type="checkbox"
+               class="h-3.5 w-3.5 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-500"
+               name="g[]"
+               value="{{ field.name }}"
+               data-mcas-grouping="{{ field.name }}"
+               {% if field.name in search.grouping %}checked{% endif %}>
+        {{ labels.grouping|default('Statistics') }}
+    </label>
+{% endblock %}
+
+{#
+    The label carries the sort link when the field is orderable, so sorting
+    lives where the operator already looks.
+#}
+{% block search_field_label %}
+    <label class="{{ field.prefix }}-label mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300" for="{{ field.prefix }}-{{ field.name }}">
+        {%- if field.orderable %}{{ search_sort_link(field) }}{% else %}{{ field.label }}{% endif -%}
+    </label>
+{% endblock %}
+
+{% block search_field_text %}
+    {{ block('search_field_label') }}
+    <input type="text"
+           class="{{ field.prefix }}-input block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+           id="{{ field.prefix }}-{{ field.name }}"
+           name="{{ field.inputName }}"
+           value="{{ field.value }}"
+           {% if field.option('placeholder') %}placeholder="{{ field.option('placeholder') }}"{% endif %}>
+    {% if field.help %}<p class="{{ field.prefix }}-help mt-1 text-xs text-gray-500 dark:text-gray-400">{{ field.help }}</p>{% endif %}
+{% endblock %}
+
+{#
+    The default's select, attribute for attribute (the cascade reads
+    data-mcas-field, data-mcas-depends-on and data-mcas-parent-*).
+#}
+{% block search_field_choice %}
+    {{ block('search_field_label') }}
+    <select class="{{ field.prefix }}-input block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+            id="{{ field.prefix }}-{{ field.name }}"
+            name="{{ field.inputName }}{% if field.option('multiple') %}[]{% endif %}"
+            data-mcas-field="{{ field.name }}"
+            {% if field.option('multiple') %}multiple{% endif %}
+            {% if field.dependsOn %}data-mcas-depends-on="{{ field.dependsOn|join(',') }}"{% endif %}>
+        {% if not field.option('multiple') %}
+            <option value="">{{ field.option('placeholder')|default('…') }}</option>
+        {% endif %}
+        {% for value, label in field.choices %}
+            {#- One line on purpose: whitespace inside an option is text the operator sees. -#}
+            <option value="{{ value }}"{% for owner, parent in field.choiceParents[value]|default({}) %} data-mcas-parent-{{ owner }}="{{ parent }}"{% endfor %}{% if field.isSelected(value) %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+{% endblock %}
+
+{#
+    Two boxes and a dash. The host application's date picker hooks
+    (configuration date_picker) go on both dates; without them they stay plain
+    boxes with the format as placeholder.
+#}
+{% block search_field_date_range %}
+    {% set id = field.prefix ~ '-' ~ field.name %}
+    {% set picker = date_picker|default({}) %}
+    {% set format = field.option('input_format')|default('d.m.Y')|replace({'d': 'dd', 'm': 'mm', 'Y': 'yyyy'}) %}
+    {{ block('search_field_label') }}
+    <div class="{{ field.prefix }}-range {{ field.prefix }}-range-date flex items-center gap-2" data-mcas-range>
+        <input type="text"
+               class="{{ field.prefix }}-input block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 {{ picker.input_class|default('') }}"
+               id="{{ id }}" name="{{ field.fromName }}" value="{{ field.fromValue }}"
+               aria-label="{{ field.label }}: {{ labels.range_from|default('from') }}"
+               autocomplete="off" data-mcas-date placeholder="{{ format }}">
+        <span class="text-gray-400" aria-hidden="true">–</span>
+        <input type="text"
+               class="{{ field.prefix }}-input block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 {{ picker.input_class|default('') }}"
+               id="{{ id }}-to-date" name="{{ field.toName }}" value="{{ field.toValue }}"
+               aria-label="{{ field.label }}: {{ labels.range_to|default('to') }}"
+               autocomplete="off" data-mcas-date placeholder="{{ format }}">
+    </div>
+{% endblock %}
+
+{# A number range is two narrow boxes, never a calendar. #}
+{% block search_field_number_range %}
+    {% set id = field.prefix ~ '-' ~ field.name %}
+    {{ block('search_field_label') }}
+    <div class="{{ field.prefix }}-range {{ field.prefix }}-range-number flex items-center gap-2" data-mcas-range>
+        <input type="text" inputmode="decimal"
+               class="{{ field.prefix }}-input block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+               id="{{ id }}" name="{{ field.fromName }}" value="{{ field.fromValue }}"
+               aria-label="{{ field.label }}: {{ labels.range_from|default('from') }}">
+        <span class="text-gray-400" aria-hidden="true">–</span>
+        <input type="text" inputmode="decimal"
+               class="{{ field.prefix }}-input block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+               id="{{ id }}-to" name="{{ field.toName }}" value="{{ field.toValue }}"
+               aria-label="{{ field.label }}: {{ labels.range_to|default('to') }}">
+    </div>
+{% endblock %}
+
+{% block search_sort_link %}
+    <a href="{{ field.sortUrl }}"
+       class="{{ field.prefix }}-sort inline-flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400{% if field.sorted %} {{ field.prefix }}-sort-active text-indigo-600 dark:text-indigo-400{% endif %}">
+        {{- label -}}
+        {% if field.sorted %}<span aria-hidden="true">{{ field.sortDirection == 'asc' ? '▲' : '▼' }}</span>{% endif %}
+    </a>
+{% endblock %}

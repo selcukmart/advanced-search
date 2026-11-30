@@ -1,0 +1,356 @@
+{#
+    Default theme.
+
+    LAYOUT is Bootstrap 3 - the portlet, four columns of narrow fields, the
+    field chooser in the title bar, submit right and reset left. That shape is
+    not an invention: it is what operators of this kind of screen have used for
+    years, and it reads at a glance.
+
+    NAMING is entirely the bundle's own. Two namespaces, on purpose:
+
+      - CSS classes and element ids carry the configurable PREFIX, because they
+        share a global namespace with whatever the host application already
+        ships. Change the prefix and nothing can collide.
+
+      - Script and stylesheet hooks are the fixed `data-mcas-*` attributes,
+        because every query the bundle's script makes is scoped to a panel
+        root. Scoped attributes cannot collide, so one static script works
+        under any prefix, and two panels with two prefixes can sit on one page.
+
+    No inline styles, no borrowed globals, no jQuery. A field is hidden with
+    the HTML `hidden` attribute, which needs no stylesheet at all.
+
+    Blocks are the override surface: overriding one keeps the rest.
+#}
+
+{% block search_start %}
+    {% set p = search.prefix %}
+    <div class="col-sm-12">
+        <div class="portlet light {{ p }}-panel"
+             id="{{ p }}-panel-{{ search.scope }}"
+             data-mcas-panel
+             data-mcas-prefix="{{ p }}"
+             data-mcas-scope="{{ search.scope }}">
+
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="fa fa-reorder font-green-sharp"></i>
+                    <span class="caption-subject font-green-sharp bold uppercase">{{ labels.title|default('Advanced search') }}</span>
+                </div>
+
+                {# Open when a search is in effect: collapsed filters over
+                   filtered results is a confusing place to land. #}
+                <div class="tools">
+                    <a href="javascript:;" class="{{ search.active ? 'collapse' : 'expand' }}"></a>
+                </div>
+
+                {{ block('search_field_chooser') }}
+                {{ block('search_profiles') }}
+            </div>
+
+            {#
+                Starting state only. The host skin's collapse widget takes it
+                from here with inline styles, which is why this is an attribute
+                the stylesheet reads gently rather than `hidden`, whose rule
+                would have to shout and then never let go.
+            #}
+            <div class="portlet-body" {% if not search.active %}data-mcas-collapsed{% endif %}>
+                <form method="{{ search.method }}"
+                      action="{{ search.action }}"
+                      class="form-horizontal {{ p }}-form"
+                      id="{{ p }}-form"
+                      data-mcas-form>
+                    {% for name, value in search.hidden %}
+                        <input type="hidden" name="{{ name }}" value="{{ value }}">
+                    {% endfor %}
+                    {{ block('search_extra_fields') }}
+{% endblock %}
+
+{#
+    Whatever else the host needs inside this form.
+
+    Empty here because the bundle has nothing to put in it. An application with
+    its own forgery token overrides this block, and the script picks the fields
+    up on its own: it copies every hidden input out of the form when it posts,
+    rather than knowing what any of them mean. Guessing a token mechanism is
+    how a bundle ships a hole.
+#}
+{% block search_extra_fields %}
+    {% if search.csrf %}
+        <input type="hidden" name="{{ search.csrf.name }}" value="{{ search.csrf.value }}">
+    {% endif %}
+{% endblock %}
+
+{#
+    Which fields stay open is a per-browser preference, so every field is in
+    the document and the script shows or hides it. Rendering only the open ones
+    would mean a round trip to open one.
+#}
+{% block search_field_chooser %}
+    {% set p = search.prefix %}
+    <div class="actions {{ p }}-chooser" data-mcas-chooser>
+        <div class="btn-group">
+            <button type="button" class="btn btn-xs default dropdown-toggle" data-toggle="dropdown">
+                <i class="fa fa-sliders"></i> {{ labels.fields|default('Fields') }}
+                <i class="fa fa-angle-down"></i>
+            </button>
+            <div class="dropdown-menu hold-on-click {{ p }}-chooser-menu" role="menu" data-mcas-chooser-menu>
+                <div class="row">
+                    {% for chunk in search.fields|batch(max(1, (search.fields|length / 4)|round(0, 'ceil'))) %}
+                        <div class="col-md-3">
+                            {% for field in chunk %}
+                                <label class="{{ p }}-chooser-item">
+                                    <input type="checkbox"
+                                           data-mcas-toggle="{{ field.name }}"
+                                           {% if field.visible or field.hasValue %}checked{% endif %}
+                                           {% if field.hasValue %}disabled{% endif %}>
+                                    {{ field.label }}
+                                </label>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{#
+    Kept searches and kept statistics profiles.
+
+    Two menus rather than one, because they answer two questions: "show me
+    these rows" and "show me how many of each". The legacy screen this
+    replaces kept them apart too, and operators reach for one or the other.
+
+    Nothing renders when nothing is kept and saving is off, so a screen that
+    never wanted this feature does not grow a row of dead buttons.
+#}
+{% block search_profiles %}
+    {% set p = search.prefix %}
+    {% if search.savedSearches or search.savedGroupings or search.saveUrl %}
+        <div class="actions {{ p }}-profiles" data-mcas-profiles>
+            {#
+                Copy and keep only appear once the application has wired an
+                endpoint AND there is a search to act on. Buttons that cannot
+                do anything teach operators to ignore the row they sit in.
+            #}
+            {% if search.saveUrl %}
+                {#
+                    Present whether or not there is a search to act on, but
+                    disabled until there is.
+
+                    Hiding them was worse: a control that only materialises
+                    after you already did the thing is a control nobody ever
+                    discovers. Disabled with a reason teaches; absent does not.
+                #}
+                <button type="button" class="btn btn-xs btn-info {{ p }}-copy"
+                        data-mcas-copy
+                        data-mcas-copied="{{ labels.copied|default('Copied') }}"
+                        {% if not search.active %}disabled title="{{ labels.nothing_yet|default('Run a search first') }}"{% endif %}>
+                    <i class="fa fa-copy"></i> {{ labels.copy|default('Copy') }}
+                </button>
+                <button type="button" class="btn btn-xs blue-dark {{ p }}-keep"
+                        data-mcas-keep
+                        data-mcas-prompt="{{ labels.prompt|default('Name:') }}"
+                        data-mcas-save-url="{{ search.saveUrl }}"
+                        data-mcas-schema="{{ search.schemaId }}"
+                        data-mcas-token="{{ search.token }}"
+                        {% if not search.active %}disabled title="{{ labels.nothing_yet|default('Run a search first') }}"{% endif %}>
+                    <i class="fa fa-save"></i> {{ labels.save|default('Save') }}
+                </button>
+            {% endif %}
+
+            {% if search.savedSearches %}
+                <div class="btn-group">
+                    <button class="btn purple-soft btn-xs dropdown-toggle" data-toggle="dropdown">
+                        <i class="fa fa-search-plus"></i> {{ labels.searches|default('Saved searches') }}
+                        <i class="fa fa-angle-down"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                        {% for saved in search.savedSearches %}
+                            <li>
+                                <a href="{{ search.resetUrl }}?{{ search.tokenParam }}={{ saved.token }}">
+                                    <i class="fa fa-search"></i> {{ saved.title }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            {% if search.savedGroupings %}
+                <div class="btn-group">
+                    <button class="btn grey-salsa btn-xs dropdown-toggle" data-toggle="dropdown">
+                        <i class="fa fa-bar-chart"></i> {{ labels.groupings|default('Statistics') }}
+                        <i class="fa fa-angle-down"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                        {% for saved in search.savedGroupings %}
+                            <li>
+                                <a href="{{ search.resetUrl }}?{{ search.tokenParam }}={{ saved.token }}">
+                                    <i class="fa fa-pie-chart"></i> {{ saved.title }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block search_widget %}
+    {% set p = search.prefix %}
+
+    {% if search.hasRejections %}
+        {#
+            Input the factory could not use. Dropping it silently leaves the
+            operator looking at unfiltered results wondering why.
+        #}
+        <div class="alert alert-warning {{ p }}-rejected">
+            {% for name, reason in search.rejected %}
+                <div>{{ reason }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="row form-body {{ p }}-fields" id="{{ p }}-fields" data-mcas-fields>
+        {% for field in search.fields %}
+            {#
+                A field carrying a value is never hidden, whatever the stored
+                preference says - an active filter the operator cannot see is
+                the worst state this screen can be in. `data-mcas-locked` tells
+                the script to leave it alone.
+            #}
+            <div class="col-sm-{{ (12 / columns)|round(0, 'floor') }} {{ p }}-column {{ p }}-column-{{ field.blockPrefix }}"
+                 id="{{ p }}-col-{{ field.name }}"
+                 data-mcas-column="{{ field.name }}"
+                 {% if field.hasValue %}data-mcas-locked{% endif %}
+                 {% if not field.visible and not field.hasValue %}hidden{% endif %}>
+                {{ search_field(field) }}
+                {% if field.option('groupable') %}{{ block('search_field_grouping') }}{% endif %}
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block search_end %}
+    {% set p = search.prefix %}
+                    <div class="form-actions {{ p }}-actions" data-mcas-actions>
+                        <div class="row">
+                            <div class="col-sm-12">
+                                <button type="submit" class="btn btn-success {{ p }}-submit" data-mcas-submit>
+                                    <i class="fa fa-search"></i> {{ labels.submit|default('Search') }}
+                                </button>
+                                <a href="{{ search.resetUrl }}" class="btn btn-danger {{ p }}-reset" data-mcas-reset>
+                                    <i class="fa fa-unlock"></i> {{ labels.reset|default('Reset filters') }}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{#
+    "How many of each" for one field, over exactly the rows the filters left
+    standing. Only fields the schema declares groupable get the box.
+
+    It rides in the form next to its own field rather than in a panel of its
+    own, because the question it answers is about that field.
+#}
+{% block search_field_grouping %}
+    <label class="{{ field.prefix }}-grouping"
+           title="{{ labels.grouping|default('Statistics') }}">
+        <input type="checkbox"
+               name="g[]"
+               value="{{ field.name }}"
+               data-mcas-grouping="{{ field.name }}"
+               {% if field.name in search.grouping %}checked{% endif %}>
+        <i class="fa fa-bar-chart"></i>
+    </label>
+{% endblock %}
+
+{#
+    Field blocks. The label carries the sort link when the field is orderable,
+    so sorting lives where the operator already looks instead of in a separate
+    control.
+#}
+{% block search_field_label %}
+    <div class="page-header {{ field.prefix }}-label">
+        {% if field.orderable %}{{ search_sort_link(field) }}{% else %}{{ field.label }}{% endif %}
+    </div>
+{% endblock %}
+
+{% block search_field_text %}
+    {{ block('search_field_label') }}
+    <input type="text"
+           class="form-control input-small"
+           id="{{ field.prefix }}-{{ field.name }}"
+           name="{{ field.inputName }}"
+           value="{{ field.value }}"
+           {% if field.option('placeholder') %}placeholder="{{ field.option('placeholder') }}"{% endif %}>
+    {% if field.help %}<span class="help-block">{{ field.help }}</span>{% endif %}
+{% endblock %}
+
+{% block search_field_choice %}
+    {{ block('search_field_label') }}
+    <select class="form-control input-small"
+            id="{{ field.prefix }}-{{ field.name }}"
+            name="{{ field.inputName }}{% if field.option('multiple') %}[]{% endif %}"
+            data-mcas-field="{{ field.name }}"
+            {% if field.option('multiple') %}multiple{% endif %}
+            {% if field.dependsOn %}data-mcas-depends-on="{{ field.dependsOn|join(',') }}"{% endif %}>
+        {% if not field.option('multiple') %}
+            <option value="">{{ field.option('placeholder')|default('...') }}</option>
+        {% endif %}
+        {% for value, label in field.choices %}
+            {#
+                Each option says which parent it belongs to, so narrowing the
+                list above it needs no request at all - and no endpoint that
+                would have to re-decide what this operator may see.
+            #}
+            {#- One line on purpose: whitespace inside an option is text the
+                operator sees. -#}
+            <option value="{{ value }}"{% for owner, parent in field.choiceParents[value]|default({}) %} data-mcas-parent-{{ owner }}="{{ parent }}"{% endfor %}{% if field.isSelected(value) %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+{% endblock %}
+
+{% block search_field_date_range %}
+    {{ block('search_field_label') }}
+    <div class="{{ field.prefix }}-range {{ field.prefix }}-range-date" data-mcas-range>
+        <input type="text" class="form-control input-small"
+               name="{{ field.fromName }}" value="{{ field.fromValue }}"
+               placeholder="{{ field.option('input_format')|default('d.m.Y')|replace({'d': 'dd', 'm': 'mm', 'Y': 'yyyy'}) }}">
+        <input type="text" class="form-control input-small"
+               name="{{ field.toName }}" value="{{ field.toValue }}"
+               placeholder="{{ field.option('input_format')|default('d.m.Y')|replace({'d': 'dd', 'm': 'mm', 'Y': 'yyyy'}) }}">
+    </div>
+{% endblock %}
+
+{#
+    A number range is two narrow boxes, never a calendar. Collapsing the two
+    into one type is what forced the engine this replaces to guess from a
+    suffix in the input name.
+#}
+{% block search_field_number_range %}
+    {{ block('search_field_label') }}
+    <div class="{{ field.prefix }}-range {{ field.prefix }}-range-number" data-mcas-range>
+        <input type="text" class="form-control input-small"
+               name="{{ field.fromName }}" value="{{ field.fromValue }}">
+        <input type="text" class="form-control input-small"
+               name="{{ field.toName }}" value="{{ field.toValue }}">
+    </div>
+{% endblock %}
+
+{% block search_sort_link %}
+    <a href="{{ field.sortUrl }}" class="{{ field.prefix }}-sort{% if field.sorted %} {{ field.prefix }}-sort-active{% endif %}">
+        {{ label }}
+        {% if field.sorted %}
+            <i class="fa fa-sort-{{ field.sortDirection == 'asc' ? 'asc' : 'desc' }}"></i>
+        {% endif %}
+    </a>
+{% endblock %}

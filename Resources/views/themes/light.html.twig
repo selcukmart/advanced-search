@@ -1,0 +1,191 @@
+{#
+    Light theme: the search bar of a list page.
+
+    One row: the fields shown first, each a compact box whose label is its
+    placeholder (the label stays for screen readers), then submit and - while a
+    search is in effect - the applied filters as chips, each removable. Every other
+    field waits behind "More filters", a labelled panel of its own; a date range
+    is one box with its label inside. Which fields are shown is the view's
+    decision, not this file's: the
+    first `initially_visible`, plus any field carrying a value or a rejection - an
+    active filter the operator cannot see is the worst state this screen can be in.
+
+    No portlet, no field chooser, no saved searches, no grouping: a list page
+    keeps its search small. A page asks for it where the search starts:
+
+        {{ search_start(search, {theme: 'light'}) }}
+
+    Built on the default theme (`use`): every block not redefined here is the
+    default's, and the default's blocks call the ones redefined here (the label).
+    Same script hooks (data-mcas-*), so dependent lists keep working.
+#}
+{% use '@MartCodeAdvancedSearch/themes/default.html.twig' %}
+
+{% block search_start %}
+    {% set p = search.prefix %}
+    <div class="{{ p }}-panel {{ p }}-panel-light"
+         id="{{ p }}-panel-{{ search.scope }}"
+         data-mcas-panel
+         data-mcas-light
+         data-mcas-prefix="{{ p }}"
+         data-mcas-scope="{{ search.scope }}">
+        <form method="{{ search.method }}"
+              action="{{ search.action }}"
+              class="{{ p }}-form"
+              id="{{ p }}-form"
+              role="search"
+              data-mcas-form>
+            {% for name, value in search.hidden %}
+                <input type="hidden" name="{{ name }}" value="{{ value }}">
+            {% endfor %}
+            {{ block('search_extra_fields') }}
+{% endblock %}
+
+{% block search_widget %}
+    {% set p = search.prefix %}
+    {% if search.hasRejections %}
+        <div class="alert alert-warning {{ p }}-rejected">
+            {% for name, reason in search.rejected %}
+                <div>{{ reason }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+    {% set more = search.fields|filter(f => not f.visible) %}
+    {% set applied = search.fields|filter(f => f.hasValue) %}
+    <div class="form-inline {{ p }}-fields {{ p }}-bar" id="{{ p }}-fields" data-mcas-fields data-mcas-bar>
+        {% for field in search.fields|filter(f => f.visible) %}
+            <div class="form-group {{ p }}-column {{ p }}-column-{{ field.blockPrefix }}"
+                 id="{{ p }}-col-{{ field.name }}"
+                 data-mcas-column="{{ field.name }}"
+                 {% if field.hasValue %}data-mcas-locked{% endif %}>
+                {{ search_field(field) }}
+            </div>
+        {% endfor %}
+        <div class="form-group {{ p }}-actions" data-mcas-actions>
+            <button type="submit" class="btn btn-primary {{ p }}-submit" data-mcas-submit>
+                <i class="fa fa-search"></i> {{ labels.submit|default('Search') }}
+            </button>
+            {% if more is not empty %}
+                <button type="button" class="btn default {{ p }}-more-toggle" aria-expanded="false"
+                        aria-controls="{{ p }}-more-{{ search.scope }}" data-mcas-more-toggle>
+                    <i class="fa fa-sliders"></i> {{ labels.more|default('More filters') }}
+                    <span class="badge badge-default">{{ more|length }}</span> <i class="fa fa-angle-down"></i>
+                </button>
+            {% endif %}
+        </div>
+    </div>
+    {% if applied is not empty %}
+        <div class="{{ p }}-chips" data-mcas-chips>
+            {% for field in applied %}
+                <span class="{{ p }}-chip" data-mcas-chip>{{ field.label }}: {{ block('search_chip_value') }}
+                    <button type="button" class="{{ p }}-chip-clear" data-mcas-chip-clear="{{ field.name }}"
+                            aria-label="{{ field.label }}: {{ labels.chip_clear|default('remove filter') }}">&times;</button>
+                </span>
+            {% endfor %}
+            {% if search.active %}
+                <a href="{{ search.resetUrl }}" class="{{ p }}-reset" data-mcas-reset>{{ labels.clear_all|default('Clear all') }}</a>
+            {% endif %}
+        </div>
+    {% endif %}
+    {% if more is not empty %}
+        <div class="{{ p }}-more-panel" id="{{ p }}-more-{{ search.scope }}" data-mcas-more hidden>
+            <div class="row">
+                {% for field in more %}
+                    <div class="col-md-3 col-sm-6 form-group {{ p }}-column {{ p }}-column-{{ field.blockPrefix }}"
+                         id="{{ p }}-col-{{ field.name }}"
+                         data-mcas-column="{{ field.name }}">
+                        {{ search_field(field) }}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="{{ p }}-more-actions">
+                <button type="button" class="btn default" data-mcas-more-close>{{ labels.close|default('Close') }}</button>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i> {{ labels.submit|default('Search') }}</button>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{#
+    What a chip says: the chosen option's label, a range's two ends, or the text.
+#}
+{% block search_chip_value %}
+    {%- if field.blockPrefix ends with 'range' -%}
+        {{ field.fromValue ?: '…' }} – {{ field.toValue ?: '…' }}
+    {%- elseif field.value is iterable -%}
+        {{ field.value|map(v => field.choices[v]|default(v))|join(', ') }}
+    {%- elseif field.choices is not empty -%}
+        {{ field.choices[field.value]|default(field.value) }}
+    {%- else -%}
+        {{ field.value }}
+    {%- endif -%}
+{% endblock %}
+
+{% block search_end %}
+        </form>
+    </div>
+{% endblock %}
+
+{# A small visible label: the default's range blocks call this one. #}
+{% block search_field_label %}
+    <label class="control-label {{ field.prefix }}-label" for="{{ field.prefix }}-{{ field.name }}">{{ field.label }}</label>
+{% endblock %}
+
+{#
+    A date range in one box, its label inside it, so the row keeps one height. The
+    host application's date picker hooks (configuration date_picker) go on the two
+    dates and on the calendar button, a direct child of the .input-group as host
+    scripts expect; without them the dates stay plain boxes.
+#}
+{% block search_field_date_range %}
+    {% set id = field.prefix ~ '-' ~ field.name %}
+    {% set picker = date_picker|default({}) %}
+    <div class="input-group {{ field.prefix }}-range {{ field.prefix }}-range-date {{ field.prefix }}-range-inline" data-mcas-range>
+        <span class="input-group-addon {{ field.prefix }}-range-label" id="{{ id }}-label">{{ field.label }}</span>
+        <input type="text" class="form-control {{ picker.input_class|default('') }}" id="{{ id }}" name="{{ field.fromName }}" value="{{ field.fromValue }}"
+               aria-labelledby="{{ id }}-label {{ id }}-from" autocomplete="off" data-mcas-date
+               placeholder="{{ field.option('input_format')|default('d.m.Y')|replace({'d': 'dd', 'm': 'mm', 'Y': 'yyyy'}) }}">
+        <span class="sr-only" id="{{ id }}-from">{{ labels.range_from|default('from') }}</span>
+        <span class="input-group-addon {{ field.prefix }}-range-dash" aria-hidden="true" data-mcas-range-dash>–</span>
+        <input type="text" class="form-control {{ picker.input_class|default('') }}" id="{{ id }}-to-date" name="{{ field.toName }}" value="{{ field.toValue }}"
+               aria-labelledby="{{ id }}-label {{ id }}-to" autocomplete="off" data-mcas-date
+               placeholder="{{ field.option('input_format')|default('d.m.Y')|replace({'d': 'dd', 'm': 'mm', 'Y': 'yyyy'}) }}">
+        <span class="sr-only" id="{{ id }}-to">{{ labels.range_to|default('to') }}</span>
+        {% if picker.button_class|default('') %}
+            <span class="input-group-addon {{ picker.button_class }}" aria-hidden="true"><i class="fa fa-calendar"></i></span>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block search_field_text %}
+    <label class="sr-only" for="{{ field.prefix }}-{{ field.name }}">{{ field.label }}</label>
+    <input type="text"
+           class="form-control input-medium"
+           id="{{ field.prefix }}-{{ field.name }}"
+           name="{{ field.inputName }}"
+           value="{{ field.value }}"
+           placeholder="{{ field.option('placeholder')|default(field.label) }}">
+{% endblock %}
+
+{#
+    The default's select, attribute for attribute (the cascade reads
+    data-mcas-field, data-mcas-depends-on and data-mcas-parent-*), with the label
+    as its empty option.
+#}
+{% block search_field_choice %}
+    <label class="sr-only" for="{{ field.prefix }}-{{ field.name }}">{{ field.label }}</label>
+    <select class="form-control input-small"
+            id="{{ field.prefix }}-{{ field.name }}"
+            name="{{ field.inputName }}{% if field.option('multiple') %}[]{% endif %}"
+            data-mcas-field="{{ field.name }}"
+            {% if field.option('multiple') %}multiple{% endif %}
+            {% if field.dependsOn %}data-mcas-depends-on="{{ field.dependsOn|join(',') }}"{% endif %}>
+        {% if not field.option('multiple') %}
+            <option value="">{{ field.option('placeholder')|default(field.label) }}</option>
+        {% endif %}
+        {% for value, label in field.choices %}
+            {#- One line on purpose: whitespace inside an option is text the operator sees. -#}
+            <option value="{{ value }}"{% for owner, parent in field.choiceParents[value]|default({}) %} data-mcas-parent-{{ owner }}="{{ parent }}"{% endfor %}{% if field.isSelected(value) %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+{% endblock %}

@@ -1,0 +1,8 @@
+# Keep the package that `composer require` downloads lean.
+/.github            export-ignore
+/docs               export-ignore
+/tests              export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/phpunit.xml.dist   export-ignore
+/CHANGELOG.md       export-ignore
