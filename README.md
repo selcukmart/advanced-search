@@ -18,6 +18,8 @@ listings for twelve years. The rewrite keeps what that engine got right
 filtered rows) and designs out what it got wrong: column names arriving from
 input, values escaped by hand, fields that silently failed to render.
 
+The story behind it: [Filter-Axis Join Pruning: Rebuilding a 12-Year-Old Search Engine as a Symfony Bundle](https://medium.com/@martselcuk/filter-axis-join-pruning-rebuilding-a-12-year-old-search-engine-as-a-symfony-bundle-41a2dccf0b10?sk=df5ffe303fb18d8214354ad5e8710db4).
+
 ## Why
 
 **Filter-axis join pruning.** Semantic layers such as Looker, Cube and Omni
