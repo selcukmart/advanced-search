@@ -62,7 +62,9 @@ PHP 8.1+, Symfony 6.4 / 7.x / 8.x, Doctrine DBAL 3.6+ or 4, Twig 3.
 composer require martcode/advanced-search
 ```
 
-Register the bundle (there is no Flex recipe yet):
+With Symfony Flex, that is all: the bundle is registered in
+`config/bundles.php` and its assets are published by `assets:install`, which
+Flex projects run after every install. Without Flex, register it yourself:
 
 ```php
 // config/bundles.php
@@ -72,12 +74,11 @@ return [
 ];
 ```
 
-Publish the stylesheet and script, and include them on pages that render a
-search panel:
-
 ```bash
 php bin/console assets:install
 ```
+
+Then include the stylesheet and script on pages that render a search panel:
 
 ```twig
 <link rel="stylesheet" href="{{ asset('bundles/martcodeadvancedsearch/css/search.css') }}">
